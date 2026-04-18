@@ -1,0 +1,1209 @@
+import { useState, useEffect, useCallback } from "react";
+
+const TOTAL_HOLES = 18;
+
+// ─── SVG Logo Component ────────────────────────────────────────
+function BRCCLogo({ size = 70 }) {
+  return (
+    <svg viewBox="0 0 200 200" width={size} height={size} xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stopColor="#2d7a3a"/>
+          <stop offset="100%" stopColor="#1a5c28"/>
+        </linearGradient>
+      </defs>
+      {/* Outer ring */}
+      <circle cx="100" cy="100" r="95" fill="none" stroke="#2d7a3a" strokeWidth="3"/>
+      <circle cx="100" cy="100" r="88" fill="none" stroke="#2d7a3a" strokeWidth="1.5" opacity="0.5"/>
+      {/* Laurel left */}
+      {[0,1,2,3,4,5].map(i => (
+        <ellipse key={`ll${i}`} cx={42 + i * 3} cy={155 - i * 18} rx="8" ry="14"
+          fill="none" stroke="#2d7a3a" strokeWidth="1.5"
+          transform={`rotate(${30 + i * 5}, ${42 + i * 3}, ${155 - i * 18})`} opacity={0.7 + i * 0.05}/>
+      ))}
+      {/* Laurel right */}
+      {[0,1,2,3,4,5].map(i => (
+        <ellipse key={`lr${i}`} cx={158 - i * 3} cy={155 - i * 18} rx="8" ry="14"
+          fill="none" stroke="#2d7a3a" strokeWidth="1.5"
+          transform={`rotate(${-30 - i * 5}, ${158 - i * 3}, ${155 - i * 18})`} opacity={0.7 + i * 0.05}/>
+      ))}
+      {/* Banner */}
+      <path d="M 35 160 Q 100 175 165 160 Q 165 170 165 175 Q 100 190 35 175 Z" fill="#2d7a3a" opacity="0.15" stroke="#2d7a3a" strokeWidth="1"/>
+      <text x="100" y="171" textAnchor="middle" fill="#4ade80" fontSize="11" fontWeight="600" fontFamily="serif" letterSpacing="1">BOULDER RIDGE</text>
+      {/* BR Monogram */}
+      <text x="100" y="115" textAnchor="middle" fill="#e2e8f0" fontSize="72" fontFamily="'Palatino','Georgia',serif" fontWeight="700" fontStyle="italic">
+        <tspan>B</tspan><tspan fontSize="68" dy="-4">R</tspan>
+      </text>
+      {/* Country Club */}
+      <text x="46" y="145" textAnchor="middle" fill="#4ade80" fontSize="9" fontFamily="serif" transform="rotate(-35, 46, 145)" letterSpacing="0.5">Country</text>
+      <text x="154" y="145" textAnchor="middle" fill="#4ade80" fontSize="9" fontFamily="serif" transform="rotate(35, 154, 145)" letterSpacing="0.5">Club</text>
+    </svg>
+  );
+}
+
+// ─── Storage helpers (localStorage) ────────────────────────────
+const STORAGE_KEY = "wolf-scotch-round";
+async function saveRound(data) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch(e) { console.error("Save failed", e); }
+}
+async function loadRound() {
+  try {
+    const r = localStorage.getItem(STORAGE_KEY);
+    return r ? JSON.parse(r) : null;
+  } catch(e) { return null; }
+}
+async function clearRound() {
+  try { localStorage.removeItem(STORAGE_KEY); } catch(e) { console.error("Clear failed", e); }
+}
+
+// ─── Boulder Ridge CC — Green Tees (confirmed) ────────────────
+const COURSES = {
+  "North/South": {
+    name: "North / South", rating: 71.8, slope: 132,
+    holes: [
+      { hole: 1,  par: 4, hcp: 15, yards: 353 },
+      { hole: 2,  par: 5, hcp: 11, yards: 491 },
+      { hole: 3,  par: 4, hcp: 9,  yards: 360 },
+      { hole: 4,  par: 3, hcp: 17, yards: 166 },
+      { hole: 5,  par: 5, hcp: 3,  yards: 524 },
+      { hole: 6,  par: 4, hcp: 1,  yards: 417 },
+      { hole: 7,  par: 3, hcp: 13, yards: 181 },
+      { hole: 8,  par: 4, hcp: 5,  yards: 405 },
+      { hole: 9,  par: 4, hcp: 7,  yards: 383 },
+      { hole: 10, par: 4, hcp: 12, yards: 350 },
+      { hole: 11, par: 4, hcp: 10, yards: 360 },
+      { hole: 12, par: 5, hcp: 2,  yards: 523 },
+      { hole: 13, par: 4, hcp: 4,  yards: 388 },
+      { hole: 14, par: 3, hcp: 18, yards: 181 },
+      { hole: 15, par: 4, hcp: 8,  yards: 397 },
+      { hole: 16, par: 5, hcp: 14, yards: 532 },
+      { hole: 17, par: 3, hcp: 16, yards: 173 },
+      { hole: 18, par: 4, hcp: 6,  yards: 392 },
+    ],
+  },
+  "North/West": {
+    name: "North / West", rating: 71.0, slope: 132,
+    holes: [
+      { hole: 1,  par: 4, hcp: 15, yards: 353 },
+      { hole: 2,  par: 5, hcp: 11, yards: 491 },
+      { hole: 3,  par: 4, hcp: 9,  yards: 360 },
+      { hole: 4,  par: 3, hcp: 17, yards: 166 },
+      { hole: 5,  par: 5, hcp: 3,  yards: 524 },
+      { hole: 6,  par: 4, hcp: 1,  yards: 417 },
+      { hole: 7,  par: 3, hcp: 13, yards: 181 },
+      { hole: 8,  par: 4, hcp: 5,  yards: 405 },
+      { hole: 9,  par: 4, hcp: 7,  yards: 383 },
+      { hole: 10, par: 4, hcp: 4,  yards: 336 },
+      { hole: 11, par: 3, hcp: 14, yards: 158 },
+      { hole: 12, par: 5, hcp: 2,  yards: 506 },
+      { hole: 13, par: 4, hcp: 8,  yards: 410 },
+      { hole: 14, par: 5, hcp: 12, yards: 480 },
+      { hole: 15, par: 3, hcp: 18, yards: 148 },
+      { hole: 16, par: 4, hcp: 16, yards: 344 },
+      { hole: 17, par: 4, hcp: 10, yards: 330 },
+      { hole: 18, par: 4, hcp: 6,  yards: 449 },
+    ],
+  },
+  "South/West": {
+    name: "South / West", rating: 71.2, slope: 133,
+    holes: [
+      { hole: 1,  par: 4, hcp: 12, yards: 350 },
+      { hole: 2,  par: 4, hcp: 10, yards: 360 },
+      { hole: 3,  par: 5, hcp: 2,  yards: 523 },
+      { hole: 4,  par: 4, hcp: 4,  yards: 388 },
+      { hole: 5,  par: 3, hcp: 18, yards: 181 },
+      { hole: 6,  par: 4, hcp: 8,  yards: 397 },
+      { hole: 7,  par: 5, hcp: 14, yards: 532 },
+      { hole: 8,  par: 3, hcp: 16, yards: 173 },
+      { hole: 9,  par: 4, hcp: 6,  yards: 392 },
+      { hole: 10, par: 4, hcp: 4,  yards: 336 },
+      { hole: 11, par: 3, hcp: 14, yards: 158 },
+      { hole: 12, par: 5, hcp: 2,  yards: 506 },
+      { hole: 13, par: 4, hcp: 8,  yards: 410 },
+      { hole: 14, par: 5, hcp: 12, yards: 480 },
+      { hole: 15, par: 3, hcp: 18, yards: 148 },
+      { hole: 16, par: 4, hcp: 16, yards: 344 },
+      { hole: 17, par: 4, hcp: 10, yards: 330 },
+      { hole: 18, par: 4, hcp: 6,  yards: 449 },
+    ],
+  },
+};
+
+// ─── Handicap helpers ──────────────────────────────────────────
+function calcStrokes(courseHcps, playerHcp, lowHcp) {
+  // Returns object: { [holeIndex]: strokesOnThisHole }
+  const diff = playerHcp - lowHcp;
+  if (diff <= 0) return {};
+  const strokes = {};
+  // Sort holes by hcp ranking to allocate strokes
+  const sorted = courseHcps.map((h, i) => ({ idx: i, hcp: h.hcp })).sort((a, b) => a.hcp - b.hcp);
+  for (let s = 0; s < diff; s++) {
+    const holeIdx = sorted[s % 18].idx;
+    strokes[holeIdx] = (strokes[holeIdx] || 0) + 1;
+  }
+  return strokes;
+}
+
+function getNetScore(gross, strokesOnHole) {
+  return gross - (strokesOnHole || 0);
+}
+
+// ─── Scoring Engine ────────────────────────────────────────────
+function computeHoleResult(holeData, players, playerStrokes) {
+  const { wolfIdx, partnerIdx, isLoneWolf, scores, proxWinner, parOverride, rolled, rerolled, holeIndex } = holeData;
+  const par = parOverride;
+
+  let wolfTeam, otherTeam;
+  if (isLoneWolf) {
+    wolfTeam = [wolfIdx];
+    otherTeam = players.map((_, i) => i).filter(i => i !== wolfIdx);
+  } else {
+    wolfTeam = [wolfIdx, partnerIdx];
+    otherTeam = players.map((_, i) => i).filter(i => !wolfTeam.includes(i));
+  }
+
+  // Net scores for each player on this hole
+  const netScores = {};
+  players.forEach((_, i) => {
+    const strk = playerStrokes[i] ? (playerStrokes[i][holeIndex] || 0) : 0;
+    netScores[i] = getNetScore(scores[i], strk);
+  });
+
+  let wolfPts = 0, otherPts = 0;
+  const breakdown = { proximity: "push", lowball: "push", total: "push", birdie: "none" };
+
+  // PROXIMITY — tap-to-select, team of selected player wins
+  if (proxWinner === "wolf") { wolfPts += 2; breakdown.proximity = "wolf"; }
+  else if (proxWinner === "other") { otherPts += 2; breakdown.proximity = "other"; }
+  else { breakdown.proximity = "dead"; }
+
+  // LOW BALL — lowest NET individual score
+  const allNet = players.map((_, i) => netScores[i]);
+  const minNet = Math.min(...allNet);
+  const wolfHasLow = wolfTeam.some(i => netScores[i] === minNet);
+  const otherHasLow = otherTeam.some(i => netScores[i] === minNet);
+  if (wolfHasLow && !otherHasLow) { wolfPts += 2; breakdown.lowball = "wolf"; }
+  else if (otherHasLow && !wolfHasLow) { otherPts += 2; breakdown.lowball = "other"; }
+
+  // TOTAL — NET scores; wolf team sum vs best 2 of other team
+  let wolfTotal, otherTotal;
+  if (isLoneWolf) {
+    // Lone wolf: net score + net bogey (bogey = par+1, no strokes on phantom)
+    wolfTotal = netScores[wolfIdx] + (par + 1);
+    const otherSorted = otherTeam.map(i => netScores[i]).sort((a, b) => a - b);
+    otherTotal = otherSorted.slice(0, 2).reduce((a, b) => a + b, 0);
+  } else {
+    wolfTotal = wolfTeam.map(i => netScores[i]).reduce((a, b) => a + b, 0);
+    const otherSorted = otherTeam.map(i => netScores[i]).sort((a, b) => a - b);
+    otherTotal = otherSorted.slice(0, 2).reduce((a, b) => a + b, 0);
+  }
+  if (wolfTotal < otherTotal) { wolfPts += 2; breakdown.total = "wolf"; }
+  else if (otherTotal < wolfTotal) { otherPts += 2; breakdown.total = "other"; }
+
+  // BIRDIE — GROSS scores only (natural birdie)
+  const wolfBirdie = wolfTeam.some(i => scores[i] < par);
+  const otherBirdie = otherTeam.some(i => scores[i] < par);
+  if (wolfBirdie && otherBirdie) { wolfPts += 2; otherPts += 2; breakdown.birdie = "both"; }
+  else if (wolfBirdie) { wolfPts += 2; breakdown.birdie = "wolf"; }
+  else if (otherBirdie) { otherPts += 2; breakdown.birdie = "other"; }
+
+  // BLITZ
+  const totalAwarded = wolfPts + otherPts;
+  let blitz = false;
+  if (totalAwarded > 0) {
+    if (wolfPts > 0 && otherPts === 0) { wolfPts *= 2; blitz = true; }
+    if (otherPts > 0 && wolfPts === 0) { otherPts *= 2; blitz = true; }
+  }
+
+  // Roll / Re-roll
+  let multiplier = 1;
+  if (rolled) multiplier *= 2;
+  if (rerolled) multiplier *= 2;
+  wolfPts *= multiplier;
+  otherPts *= multiplier;
+
+  // Settlement — cross multiply
+  const wolfSize = isLoneWolf ? 1 : 2;
+  const otherSize = otherTeam.length;
+  const settlement = {};
+  players.forEach((_, i) => { settlement[i] = 0; });
+
+  if (wolfPts > otherPts) {
+    const diff = wolfPts - otherPts;
+    const pool = diff * otherSize;
+    wolfTeam.forEach(i => { settlement[i] = pool / wolfSize; });
+    otherTeam.forEach(i => { settlement[i] = -diff; });
+  } else if (otherPts > wolfPts) {
+    const diff = otherPts - wolfPts;
+    const pool = diff * wolfSize;
+    otherTeam.forEach(i => { settlement[i] = pool / otherSize; });
+    wolfTeam.forEach(i => { settlement[i] = -diff; });
+  }
+
+  return { wolfPts, otherPts, blitz, settlement, wolfTeam, otherTeam, multiplier, breakdown, wolfTotal, otherTotal, netScores };
+}
+
+// ─── Colors ────────────────────────────────────────────────────
+const C = {
+  bg: "#0c1a0e", card: "#162b19", cardAlt: "#1a3320",
+  accent: "#4ade80", accentDim: "#166534",
+  gold: "#fbbf24", red: "#f87171", orange: "#fb923c",
+  text: "#e2e8f0", textDim: "#94a3b8", textMuted: "#64748b",
+  border: "#2d4a31",
+  wolfPurple: "#c084fc", wolfBg: "rgba(192,132,252,0.1)",
+  partnerBlue: "#60a5fa", partnerBg: "rgba(96,165,250,0.08)",
+  inputBg: "#0a1a0c",
+};
+
+const btn = (active, activeColor = C.accent, activeBg = C.accentDim) => ({
+  borderRadius: 8, border: `1px solid ${active ? activeColor + "80" : C.border}`,
+  background: active ? activeBg : "transparent",
+  color: active ? activeColor : C.textDim,
+  cursor: "pointer", fontWeight: active ? 700 : 500, fontSize: 14,
+});
+
+// ─── App ───────────────────────────────────────────────────────
+export default function WolfScotch() {
+  const [loading, setLoading] = useState(true);
+  const [screen, setScreen] = useState("setup"); // setup | play | summary | scorecard
+  const [players, setPlayers] = useState(["", "", "", "", ""]);
+  const [playerCount, setPlayerCount] = useState(5);
+  const [handicaps, setHandicaps] = useState({});
+  const [baseUnit, setBaseUnit] = useState(2);
+  const [pressed, setPressed] = useState(false);
+  const [courseKey, setCourseKey] = useState("North/South");
+  const [currentHole, setCurrentHole] = useState(1);
+  const [holes, setHoles] = useState({});
+  const [editingHole, setEditingHole] = useState(null);
+
+  // Wolf order: array of player indices; can be reset at hole 16
+  const [wolfOrder, setWolfOrder] = useState([0, 1, 2, 3, 4]);
+  const [wolfOrderOverrides, setWolfOrderOverrides] = useState({}); // { holeNum: playerIdx }
+  const [showPassBox, setShowPassBox] = useState(false);
+
+  // Hole state
+  const [partnerIdx, setPartnerIdx] = useState(null);
+  const [isLoneWolf, setIsLoneWolf] = useState(false);
+  const [scores, setScores] = useState({});
+  const [proxWinner, setProxWinner] = useState("none");
+  const [proxPlayer, setProxPlayer] = useState(null);
+  const [par, setPar] = useState(4);
+  const [rolled, setRolled] = useState(false);
+  const [rerolled, setRerolled] = useState(false);
+  const [step, setStep] = useState("teams");
+
+  // Load saved round on mount
+  useEffect(() => {
+    (async () => {
+      const saved = await loadRound();
+      if (saved) {
+        setPlayers(saved.players || ["", "", "", "", ""]);
+        setPlayerCount(saved.playerCount || 5);
+        setHandicaps(saved.handicaps || {});
+        setBaseUnit(saved.baseUnit || 2);
+        setPressed(saved.pressed || false);
+        setCourseKey(saved.courseKey || "North/South");
+        setCurrentHole(saved.currentHole || 1);
+        setHoles(saved.holes || {});
+        setWolfOrder(saved.wolfOrder || [0,1,2,3,4]);
+        setWolfOrderOverrides(saved.wolfOrderOverrides || {});
+        if (saved.currentHole > 1 || Object.keys(saved.holes || {}).length > 0) {
+          setScreen("play");
+        }
+      }
+      setLoading(false);
+    })();
+  }, []);
+
+  // Auto-save when round state changes
+  useEffect(() => {
+    if (loading) return;
+    saveRound({ players, playerCount, handicaps, baseUnit, pressed, courseKey, currentHole, holes, wolfOrder, wolfOrderOverrides });
+  }, [players, playerCount, handicaps, baseUnit, pressed, courseKey, currentHole, holes, wolfOrder, wolfOrderOverrides, loading]);
+
+  const course = COURSES[courseKey];
+  const activePlayers = players.slice(0, playerCount);
+  const effectiveUnit = pressed ? baseUnit * 2 : baseUnit;
+  const activeHole = editingHole || currentHole;
+
+  // Calculate low handicap and strokes per player
+  const lowHcp = Math.min(...activePlayers.map((_, i) => handicaps[i] || 0));
+  const playerStrokes = {};
+  activePlayers.forEach((_, i) => {
+    playerStrokes[i] = calcStrokes(course.holes, handicaps[i] || 0, lowHcp);
+  });
+
+  // Determine wolf for the active hole
+  const getWolfForHole = useCallback((h) => {
+    if (wolfOrderOverrides[h] !== undefined) return wolfOrderOverrides[h];
+    // First 15 holes (5-man) or 16 holes (4-man): rotate through wolfOrder
+    const idx = (h - 1) % playerCount;
+    // But which cycle? holes 1-N use base order, repeated
+    return wolfOrder[idx];
+  }, [wolfOrder, wolfOrderOverrides, playerCount]);
+
+  const holeWolfIdx = getWolfForHole(activeHole);
+  const holeInfo = course.holes[activeHole - 1];
+
+  const wolfTeam = isLoneWolf ? [holeWolfIdx] : (partnerIdx !== null ? [holeWolfIdx, partnerIdx] : [holeWolfIdx]);
+
+  const loadHole = useCallback((h) => {
+    const ex = holes[h];
+    const hi = course.holes[h - 1];
+    if (ex) {
+      setPartnerIdx(ex.partnerIdx); setIsLoneWolf(ex.isLoneWolf); setScores(ex.scores);
+      setProxWinner(ex.proxWinner); setProxPlayer(ex.proxPlayer ?? null);
+      setPar(ex.parOverride); setRolled(ex.rolled); setRerolled(ex.rerolled);
+    } else {
+      setPartnerIdx(null); setIsLoneWolf(false); setScores({});
+      setProxWinner("none"); setProxPlayer(null);
+      setPar(hi?.par || 4); setRolled(false); setRerolled(false);
+    }
+    setStep("teams");
+    setShowPassBox(false);
+  }, [holes, course]);
+
+  useEffect(() => { loadHole(activeHole); }, [activeHole, loadHole]);
+
+  useEffect(() => {
+    if (proxPlayer === null) { setProxWinner("none"); return; }
+    const wt = isLoneWolf ? [holeWolfIdx] : (partnerIdx !== null ? [holeWolfIdx, partnerIdx] : [holeWolfIdx]);
+    setProxWinner(wt.includes(proxPlayer) ? "wolf" : "other");
+  }, [proxPlayer, partnerIdx, isLoneWolf, holeWolfIdx]);
+
+  const cumulative = () => {
+    const t = {};
+    activePlayers.forEach((_, i) => { t[i] = 0; });
+    Object.values(holes).forEach(h => {
+      if (h.result) activePlayers.forEach((_, i) => { t[i] += (h.result.settlement[i] || 0); });
+    });
+    return t;
+  };
+
+  const allScoresIn = activePlayers.every((_, i) => scores[i] !== undefined && scores[i] > 0);
+
+  const saveHole = () => {
+    const h = activeHole;
+    const hd = { wolfIdx: holeWolfIdx, partnerIdx, isLoneWolf, scores, proxWinner, proxPlayer, parOverride: par, rolled, rerolled, holeIndex: h - 1 };
+    const result = computeHoleResult(hd, activePlayers, playerStrokes);
+    setHoles(prev => ({ ...prev, [h]: { ...hd, result } }));
+    if (editingHole) { setEditingHole(null); }
+    else if (currentHole < TOTAL_HOLES) {
+      const nextHole = currentHole + 1;
+      setCurrentHole(nextHole);
+      // Check if hole 16 needs pass-the-box
+      if (nextHole === 16 && !wolfOrderOverrides[16]) {
+        setShowPassBox(true);
+      }
+    }
+    setStep("teams");
+  };
+
+  // Pass the box logic
+  const handlePassBox = (acceptingPlayerIdx) => {
+    // Set wolf overrides for holes 16, 17, 18
+    const remaining = [16, 17, 18];
+    // Build new order starting with accepting player, then cycle through others by standings
+    const standings = cumulative();
+    const sorted = activePlayers.map((_, i) => i).sort((a, b) => standings[a] - standings[b]); // worst first
+    const newOrder = [acceptingPlayerIdx];
+    // Fill remaining from sorted, skipping the accepter
+    for (const idx of sorted) {
+      if (idx !== acceptingPlayerIdx && newOrder.length < remaining.length) {
+        newOrder.push(idx);
+      }
+    }
+    const overrides = { ...wolfOrderOverrides };
+    remaining.forEach((h, i) => {
+      if (i < newOrder.length) overrides[h] = newOrder[i];
+    });
+    setWolfOrderOverrides(overrides);
+    setShowPassBox(false);
+  };
+
+  const canStart = activePlayers.every(p => p.trim().length > 0);
+
+  // Who gets strokes on this hole?
+  const holeStrokesDisplay = (playerIdx) => {
+    const s = playerStrokes[playerIdx] ? (playerStrokes[playerIdx][activeHole - 1] || 0) : 0;
+    return s;
+  };
+
+  const startNewRound = async () => {
+    await clearRound();
+    setHoles({}); setCurrentHole(1); setEditingHole(null);
+    setWolfOrderOverrides({}); setPressed(false);
+    setScreen("setup"); setStep("teams");
+  };
+
+  // Loading
+  if (loading) {
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "'Outfit','DM Sans',sans-serif", display: "flex", alignItems: "center", justifyContent: "center" }}>
+        <div style={{ textAlign: "center" }}>
+          <BRCCLogo size={90} />
+          <div style={{ fontSize: 14, color: C.textDim, marginTop: 12 }}>Loading round...</div>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══ SETUP ═══
+  if (screen === "setup") {
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "'Outfit','DM Sans',sans-serif" }}>
+        <div style={{ maxWidth: 480, margin: "0 auto", padding: "20px 16px" }}>
+          <div style={{ textAlign: "center", marginBottom: 24 }}>
+            <BRCCLogo size={80} />
+            <div style={{ fontSize: 24, fontWeight: 800, letterSpacing: -0.5, marginTop: 4, fontFamily: "'Palatino','Georgia',serif" }}>Wolf / Scotch</div>
+            <div style={{ width: 40, height: 3, background: `linear-gradient(90deg,${C.accent},${C.gold})`, margin: "8px auto 0", borderRadius: 2 }} />
+          </div>
+
+          {/* Course */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Course</div>
+            <div style={{ display: "flex", gap: 5 }}>
+              {Object.keys(COURSES).map(k => (
+                <button key={k} onClick={() => setCourseKey(k)} style={{ flex: 1, padding: "9px 4px", ...btn(courseKey === k), fontSize: 12 }}>
+                  {COURSES[k].name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Player count */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Players</div>
+            <div style={{ display: "flex", gap: 5 }}>
+              {[4, 5].map(n => (
+                <button key={n} onClick={() => setPlayerCount(n)} style={{ flex: 1, padding: "9px 0", ...btn(playerCount === n), fontSize: 14 }}>
+                  {n} Players
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Player names + handicaps */}
+          <div style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Names & Course Handicaps (Wolf Order)</div>
+            {Array.from({ length: playerCount }, (_, i) => (
+              <div key={i} style={{ display: "flex", alignItems: "center", gap: 6, marginBottom: 7 }}>
+                <div style={{ width: 22, height: 22, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center", background: C.wolfBg, border: `1px solid ${C.wolfPurple}40`, fontSize: 10, fontWeight: 700, color: C.wolfPurple, flexShrink: 0 }}>{i + 1}</div>
+                <input value={players[i] || ""} onChange={e => { const np = [...players]; np[i] = e.target.value; setPlayers(np); }}
+                  placeholder={`Player ${i + 1}`}
+                  style={{ flex: 1, background: C.inputBg, border: `1px solid ${C.border}`, borderRadius: 8, padding: "9px 11px", color: C.text, fontSize: 14, outline: "none" }} />
+                <input value={handicaps[i] !== undefined ? handicaps[i] : ""} onChange={e => {
+                  const v = e.target.value === "" ? undefined : Math.max(0, parseInt(e.target.value) || 0);
+                  setHandicaps(h => ({ ...h, [i]: v }));
+                }}
+                  placeholder="HCP"
+                  type="number" min="0" max="54"
+                  style={{ width: 54, background: C.inputBg, border: `1px solid ${C.border}`, borderRadius: 8, padding: "9px 6px", color: C.gold, fontSize: 14, fontWeight: 700, outline: "none", textAlign: "center" }} />
+              </div>
+            ))}
+          </div>
+
+          {/* Base Unit */}
+          <div style={{ marginBottom: 20 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Base Unit ($)</div>
+            <div style={{ display: "flex", gap: 5 }}>
+              {[1, 2, 5, 10].map(v => (
+                <button key={v} onClick={() => setBaseUnit(v)} style={{ flex: 1, padding: "9px 0", ...btn(baseUnit === v), fontSize: 15 }}>${v}</button>
+              ))}
+            </div>
+          </div>
+
+          {/* Stroke preview */}
+          {activePlayers.some(p => p.trim()) && Object.keys(handicaps).length > 0 && (
+            <div style={{ background: C.card, borderRadius: 12, padding: 13, marginBottom: 16 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Strokes Off Low ({lowHcp})</div>
+              {activePlayers.map((p, i) => {
+                if (!p.trim()) return null;
+                const diff = (handicaps[i] || 0) - lowHcp;
+                return (
+                  <div key={i} style={{ display: "flex", justifyContent: "space-between", padding: "3px 0" }}>
+                    <span style={{ fontSize: 12, color: C.text }}>{p}</span>
+                    <span style={{ fontSize: 12, fontWeight: 600, color: diff > 0 ? C.gold : C.accent }}>
+                      {diff > 0 ? `+${diff} strokes` : "0 (low man)"}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
+          <button onClick={() => { setWolfOrder(Array.from({ length: playerCount }, (_, i) => i)); setScreen("play"); }} disabled={!canStart}
+            style={{
+              width: "100%", padding: "13px 0", borderRadius: 10, border: "none", fontSize: 15, fontWeight: 700,
+              background: canStart ? `linear-gradient(135deg,${C.accent},#22d3ee)` : C.border,
+              color: canStart ? C.bg : C.textMuted, cursor: canStart ? "pointer" : "default", opacity: canStart ? 1 : 0.5,
+            }}>Tee It Up →</button>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══ PASS THE BOX (hole 16 modal) ═══
+  if (showPassBox && screen === "play") {
+    const standings = cumulative();
+    const sorted = activePlayers.map((_, i) => ({ idx: i, pts: standings[i] })).sort((a, b) => a.pts - b.pts); // worst first
+    const bestIdx = sorted[sorted.length - 1].idx;
+
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "'Outfit','DM Sans',sans-serif" }}>
+        <div style={{ maxWidth: 480, margin: "0 auto", padding: "20px 16px" }}>
+          <div style={{ textAlign: "center", marginBottom: 24 }}>
+            <div style={{ fontSize: 24, fontWeight: 800 }}>🐺 Pass the Box</div>
+            <div style={{ fontSize: 13, color: C.textDim, marginTop: 6 }}>Hole 16 — New Wolf order for the final 3 holes.</div>
+            <div style={{ fontSize: 12, color: C.textMuted, marginTop: 4 }}>Player down the most gets first right. Pass it up the standings. Player up the most must take it.</div>
+          </div>
+
+          <div style={{ background: C.card, borderRadius: 12, padding: 14, marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 12 }}>Current Standings</div>
+            {sorted.map((p, rank) => {
+              const isBest = p.idx === bestIdx;
+              const dollarAmt = p.pts * effectiveUnit;
+              return (
+                <div key={p.idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 0", borderBottom: `1px solid ${C.border}15` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>{activePlayers[p.idx]}</span>
+                    <span style={{ fontSize: 11, color: dollarAmt >= 0 ? C.accent : C.red }}>
+                      {dollarAmt >= 0 ? "+" : ""}${dollarAmt.toFixed(0)}
+                    </span>
+                  </div>
+                  <div style={{ display: "flex", gap: 6 }}>
+                    <button onClick={() => handlePassBox(p.idx)}
+                      style={{
+                        padding: "6px 14px", borderRadius: 8, fontSize: 12, fontWeight: 700, cursor: "pointer",
+                        background: isBest ? C.wolfBg : "transparent",
+                        border: `1px solid ${isBest ? C.wolfPurple + "60" : C.accent + "60"}`,
+                        color: isBest ? C.wolfPurple : C.accent,
+                      }}>
+                      {isBest ? "Must Take 🐺" : "Accept 🐺"}
+                    </button>
+                    {!isBest && (
+                      <span style={{ fontSize: 11, color: C.textMuted, display: "flex", alignItems: "center" }}>or pass ↓</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          <div style={{ fontSize: 11, color: C.textMuted, textAlign: "center" }}>
+            Tap "Accept" next to whoever takes the box. They'll be Wolf on 16, then the order continues for 17 & 18.
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══ PLAY ═══
+  if (screen === "play") {
+    const wolfName = activePlayers[holeWolfIdx];
+    const wt = isLoneWolf ? [holeWolfIdx] : (partnerIdx !== null ? [holeWolfIdx, partnerIdx] : [holeWolfIdx]);
+    const ot = activePlayers.map((_, i) => i).filter(i => !wt.includes(i));
+
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "'Outfit','DM Sans',sans-serif" }}>
+        <div style={{ maxWidth: 480, margin: "0 auto", padding: "0 16px 96px" }}>
+          {/* Top */}
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "11px 0", borderBottom: `1px solid ${C.border}` }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
+              <span style={{ fontSize: 11, letterSpacing: 3, color: C.accent, fontWeight: 700 }}>BRCC</span>
+              <span style={{ fontSize: 11, color: C.textMuted }}>{course.name}</span>
+              <span style={{ fontSize: 11, color: C.textMuted }}>${effectiveUnit}/pt</span>
+              {pressed && <span style={{ fontSize: 10, color: C.orange, fontWeight: 700 }}>PRESSED</span>}
+            </div>
+            <button onClick={() => setScreen("summary")} style={{ background: "none", border: `1px solid ${C.border}`, borderRadius: 6, padding: "4px 9px", color: C.textDim, fontSize: 11, cursor: "pointer" }}>Standings</button>
+          </div>
+
+          {/* Hole nav */}
+          <div style={{ display: "flex", gap: 3, padding: "8px 0", overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+            {Array.from({ length: TOTAL_HOLES }, (_, i) => i + 1).map(h => {
+              const act = h === activeHole, done = !!holes[h];
+              return (
+                <button key={h} onClick={() => { if (done) setEditingHole(h); else if (h === currentHole) setEditingHole(null); }}
+                  style={{
+                    minWidth: 28, height: 28, borderRadius: 6, fontSize: 11, fontWeight: act ? 700 : 500, flexShrink: 0,
+                    cursor: (done || h === currentHole) ? "pointer" : "default",
+                    border: act ? `2px solid ${C.accent}` : `1px solid ${C.border}`,
+                    background: done ? (act ? C.accentDim : C.card) : (act ? C.cardAlt : "transparent"),
+                    color: act ? C.accent : (done ? C.textDim : C.textMuted),
+                    opacity: (!done && h !== currentHole) ? 0.25 : 1,
+                  }}>{h}</button>
+              );
+            })}
+          </div>
+
+          {/* Hole header */}
+          <div style={{ padding: "10px 0 8px", display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+            <div>
+              <div style={{ display: "flex", alignItems: "baseline", gap: 6 }}>
+                <span style={{ fontSize: 24, fontWeight: 800 }}>Hole {activeHole}</span>
+                {editingHole && <span style={{ fontSize: 10, color: C.orange, fontWeight: 700 }}>EDIT</span>}
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 5, marginTop: 3 }}>
+                <div style={{ width: 6, height: 6, borderRadius: "50%", background: C.wolfPurple }} />
+                <span style={{ fontSize: 12, color: C.wolfPurple, fontWeight: 600 }}>{wolfName}</span>
+                <span style={{ fontSize: 11, color: C.textMuted }}>is Wolf</span>
+              </div>
+            </div>
+            <div style={{ textAlign: "right" }}>
+              <div style={{ display: "flex", gap: 3 }}>
+                {[3, 4, 5].map(p => (
+                  <button key={p} onClick={() => setPar(p)} style={{ width: 28, height: 28, borderRadius: 6, ...btn(par === p), fontSize: 12 }}>{p}</button>
+                ))}
+              </div>
+              {holeInfo && <div style={{ fontSize: 10, color: C.textMuted, marginTop: 3 }}>{holeInfo.yards}y • HCP {holeInfo.hcp}</div>}
+            </div>
+          </div>
+
+          {/* Wolf override for this hole */}
+          {activeHole >= 16 && !editingHole && (
+            <button onClick={() => setShowPassBox(true)}
+              style={{ width: "100%", padding: "7px 0", borderRadius: 8, border: `1px solid ${C.wolfPurple}40`, background: C.wolfBg, color: C.wolfPurple, fontSize: 11, fontWeight: 600, cursor: "pointer", marginBottom: 8 }}>
+              🔄 Change Wolf Order (Pass the Box)
+            </button>
+          )}
+
+          {/* TEAMS step */}
+          {step === "teams" && (
+            <div>
+              <div style={{ background: C.card, borderRadius: 12, padding: 13, marginBottom: 10 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 10 }}>Pick Partner</div>
+                {activePlayers.map((p, i) => {
+                  if (i === holeWolfIdx) return null;
+                  const sel = partnerIdx === i;
+                  const strk = holeStrokesDisplay(i);
+                  return (
+                    <button key={i} onClick={() => { setPartnerIdx(sel ? null : i); setIsLoneWolf(false); setProxPlayer(null); }}
+                      style={{
+                        display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 11px", borderRadius: 8, width: "100%", marginBottom: 5,
+                        border: `1px solid ${sel ? C.partnerBlue : C.border}`, background: sel ? C.partnerBg : "transparent",
+                        color: sel ? C.partnerBlue : C.text, cursor: "pointer", textAlign: "left", fontSize: 13, fontWeight: sel ? 600 : 400,
+                      }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                        <div style={{
+                          width: 16, height: 16, borderRadius: "50%", border: `2px solid ${sel ? C.partnerBlue : C.border}`,
+                          background: sel ? C.partnerBlue : "transparent", flexShrink: 0,
+                          display: "flex", alignItems: "center", justifyContent: "center",
+                        }}>{sel && <div style={{ width: 6, height: 6, borderRadius: "50%", background: "#fff" }} />}</div>
+                        {p}
+                      </div>
+                      {strk > 0 && <span style={{ fontSize: 10, color: C.gold, fontWeight: 600 }}>+{strk} stroke{strk > 1 ? "s" : ""}</span>}
+                    </button>
+                  );
+                })}
+                <button onClick={() => { setIsLoneWolf(!isLoneWolf); setPartnerIdx(null); setProxPlayer(null); }}
+                  style={{
+                    width: "100%", marginTop: 4, padding: "8px 11px", borderRadius: 8,
+                    ...btn(isLoneWolf, C.gold, "rgba(251,191,36,0.1)"),
+                    display: "flex", alignItems: "center", justifyContent: "center", gap: 5, fontSize: 12, fontWeight: 600,
+                  }}>🐺 Lone Wolf {isLoneWolf && "✓"}</button>
+              </div>
+
+              {/* Escalators */}
+              <div style={{ background: C.card, borderRadius: 12, padding: 13, marginBottom: 12 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Escalators</div>
+                <div style={{ display: "flex", gap: 5 }}>
+                  <button onClick={() => { setRolled(!rolled); if (rolled) setRerolled(false); }}
+                    style={{ flex: 1, padding: "8px 0", ...btn(rolled, C.orange, "rgba(251,146,60,0.12)"), fontSize: 11 }}>
+                    🎲 Roll {rolled ? "✓" : ""}
+                  </button>
+                  <button onClick={() => setRerolled(!rerolled)} disabled={!rolled}
+                    style={{ flex: 1, padding: "8px 0", ...btn(rerolled, C.red, "rgba(248,113,113,0.12)"), fontSize: 11, opacity: rolled ? 1 : 0.3 }}>
+                    🔥 Re-Roll {rerolled ? "✓" : ""}
+                  </button>
+                </div>
+                {(rolled || rerolled) && <div style={{ fontSize: 10, color: C.orange, marginTop: 5, textAlign: "center" }}>Multiplier: {rolled && rerolled ? "4×" : "2×"}</div>}
+              </div>
+
+              <button onClick={() => setStep("scores")} disabled={!isLoneWolf && partnerIdx === null}
+                style={{
+                  width: "100%", padding: "12px 0", borderRadius: 10, border: "none", fontSize: 14, fontWeight: 700,
+                  background: (!isLoneWolf && partnerIdx === null) ? C.border : C.accent,
+                  color: (!isLoneWolf && partnerIdx === null) ? C.textMuted : C.bg,
+                  cursor: (!isLoneWolf && partnerIdx === null) ? "default" : "pointer",
+                  opacity: (!isLoneWolf && partnerIdx === null) ? 0.5 : 1,
+                }}>Enter Scores →</button>
+            </div>
+          )}
+
+          {/* SCORES step */}
+          {step === "scores" && (
+            <div>
+              <div style={{ display: "flex", gap: 5, marginBottom: 12 }}>
+                <div style={{ flex: 1, background: C.wolfBg, borderRadius: 10, padding: "7px 9px", border: `1px solid ${C.wolfPurple}20` }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: 2, color: C.wolfPurple, textTransform: "uppercase", marginBottom: 3 }}>
+                    {isLoneWolf ? "🐺 Lone Wolf" : "Wolf Team"}
+                  </div>
+                  {wt.map(i => <div key={i} style={{ fontSize: 11, color: C.text }}>{activePlayers[i]}</div>)}
+                  {isLoneWolf && <div style={{ fontSize: 9, color: C.textMuted }}>+ Bogey ({par + 1})</div>}
+                </div>
+                <div style={{ flex: 1, background: C.partnerBg, borderRadius: 10, padding: "7px 9px", border: `1px solid ${C.partnerBlue}20` }}>
+                  <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: 2, color: C.partnerBlue, textTransform: "uppercase", marginBottom: 3 }}>Field</div>
+                  {ot.map(i => <div key={i} style={{ fontSize: 11, color: C.text }}>{activePlayers[i]}</div>)}
+                </div>
+              </div>
+
+              <div style={{ background: C.card, borderRadius: 12, padding: 13, marginBottom: 8 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 10 }}>Gross Scores (Par {par})</div>
+                {activePlayers.map((p, i) => {
+                  const strk = holeStrokesDisplay(i);
+                  const gross = scores[i] || 0;
+                  const net = gross > 0 ? gross - strk : 0;
+                  return (
+                    <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
+                      <div style={{ display: "flex", alignItems: "center", gap: 5, flex: 1 }}>
+                        <div style={{ width: 6, height: 6, borderRadius: "50%", background: wt.includes(i) ? C.wolfPurple : C.partnerBlue }} />
+                        <span style={{ fontSize: 13 }}>{p}</span>
+                        {strk > 0 && <span style={{ fontSize: 9, color: C.gold, fontWeight: 600, background: "rgba(251,191,36,0.1)", padding: "1px 5px", borderRadius: 4 }}>●</span>}
+                      </div>
+                      <div style={{ display: "flex", alignItems: "center", gap: 3 }}>
+                        <button onClick={() => setScores(s => ({ ...s, [i]: Math.max(1, (s[i] || par) - 1) }))}
+                          style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${C.border}`, background: C.inputBg, color: C.text, fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>−</button>
+                        <div style={{
+                          width: 38, height: 28, borderRadius: 6, background: C.inputBg, border: `1px solid ${C.border}`,
+                          display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14, fontWeight: 700,
+                          color: gross < par ? C.accent : gross > par ? C.red : C.text,
+                        }}>{gross || "–"}</div>
+                        <button onClick={() => setScores(s => ({ ...s, [i]: Math.min(15, (s[i] || par) + 1) }))}
+                          style={{ width: 28, height: 28, borderRadius: 6, border: `1px solid ${C.border}`, background: C.inputBg, color: C.text, fontSize: 16, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center" }}>+</button>
+                        {strk > 0 && gross > 0 && (
+                          <div style={{ fontSize: 11, color: C.gold, fontWeight: 600, marginLeft: 4, minWidth: 28, textAlign: "center" }}>
+                            net {net}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div style={{ background: C.card, borderRadius: 12, padding: 13, marginBottom: 12 }}>
+                <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 3 }}>Proximity — GIR Only</div>
+                <div style={{ fontSize: 9, color: C.textMuted, marginBottom: 8 }}>Tap closest to pin in regulation. "No GIR" if nobody hit.</div>
+                <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+                  {activePlayers.map((p, i) => {
+                    const sel = proxPlayer === i;
+                    return (
+                      <button key={i} onClick={() => setProxPlayer(sel ? null : i)}
+                        style={{ padding: "6px 10px", ...btn(sel, C.gold, "rgba(251,191,36,0.12)"), fontSize: 11 }}>
+                        {p} {sel && "✓"}
+                      </button>
+                    );
+                  })}
+                  <button onClick={() => setProxPlayer(null)}
+                    style={{ padding: "6px 10px", ...btn(proxPlayer === null, C.textMuted, "rgba(100,116,139,0.1)"), fontSize: 11 }}>
+                    No GIR
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: 5 }}>
+                <button onClick={() => setStep("teams")} style={{ flex: 1, padding: "12px 0", borderRadius: 10, border: `1px solid ${C.border}`, background: "transparent", color: C.textDim, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>← Back</button>
+                <button onClick={() => setStep("review")} disabled={!allScoresIn}
+                  style={{
+                    flex: 2, padding: "12px 0", borderRadius: 10, border: "none", fontSize: 14, fontWeight: 700,
+                    background: allScoresIn ? C.accent : C.border, color: allScoresIn ? C.bg : C.textMuted,
+                    cursor: allScoresIn ? "pointer" : "default", opacity: allScoresIn ? 1 : 0.5,
+                  }}>Review →</button>
+              </div>
+            </div>
+          )}
+
+          {/* REVIEW step */}
+          {step === "review" && (() => {
+            const hd = { wolfIdx: holeWolfIdx, partnerIdx, isLoneWolf, scores, proxWinner, parOverride: par, rolled, rerolled, holeIndex: activeHole - 1 };
+            const r = computeHoleResult(hd, activePlayers, playerStrokes);
+            const cats = { proximity: "Proximity", lowball: "Low Ball (net)", total: "Total (net)", birdie: "Birdie (gross)" };
+
+            return (
+              <div>
+                <div style={{
+                  background: r.blitz ? `linear-gradient(135deg,rgba(251,191,36,0.1),rgba(248,113,113,0.1))` : C.card,
+                  borderRadius: 12, padding: 16, marginBottom: 12, textAlign: "center",
+                  border: `1px solid ${r.blitz ? C.gold + "35" : C.border}`,
+                }}>
+                  {r.blitz && <div style={{ fontSize: 14 }}>💥</div>}
+                  <div style={{ fontSize: 18, fontWeight: 800, color: r.blitz ? C.gold : C.text }}>{r.blitz ? "BLITZ!" : "Hole Result"}</div>
+                  <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 16, marginTop: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: 2, color: C.wolfPurple, textTransform: "uppercase" }}>{isLoneWolf ? "Lone Wolf" : "Wolf"}</div>
+                      <div style={{ fontSize: 26, fontWeight: 800 }}>{r.wolfPts}</div>
+                    </div>
+                    <div style={{ fontSize: 13, color: C.textMuted }}>vs</div>
+                    <div>
+                      <div style={{ fontSize: 9, fontWeight: 700, letterSpacing: 2, color: C.partnerBlue, textTransform: "uppercase" }}>Field</div>
+                      <div style={{ fontSize: 26, fontWeight: 800 }}>{r.otherPts}</div>
+                    </div>
+                  </div>
+                  {r.multiplier > 1 && <div style={{ fontSize: 10, color: C.orange, marginTop: 5, fontWeight: 600 }}>{r.multiplier}× multiplier</div>}
+                </div>
+
+                {/* Scores table: gross / net */}
+                <div style={{ background: C.card, borderRadius: 12, padding: 13, marginBottom: 10 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Scores</div>
+                  <div style={{ display: "flex", justifyContent: "space-between", padding: "0 0 4px", borderBottom: `1px solid ${C.border}20` }}>
+                    <span style={{ fontSize: 10, color: C.textMuted, flex: 1 }}>Player</span>
+                    <span style={{ fontSize: 10, color: C.textMuted, width: 40, textAlign: "center" }}>Gross</span>
+                    <span style={{ fontSize: 10, color: C.textMuted, width: 40, textAlign: "center" }}>Strk</span>
+                    <span style={{ fontSize: 10, color: C.textMuted, width: 40, textAlign: "center" }}>Net</span>
+                  </div>
+                  {activePlayers.map((p, i) => {
+                    const strk = holeStrokesDisplay(i);
+                    const gross = scores[i];
+                    const net = r.netScores[i];
+                    return (
+                      <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "4px 0" }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 4, flex: 1 }}>
+                          <div style={{ width: 5, height: 5, borderRadius: "50%", background: r.wolfTeam.includes(i) ? C.wolfPurple : C.partnerBlue }} />
+                          <span style={{ fontSize: 12 }}>{p}</span>
+                        </div>
+                        <span style={{ fontSize: 12, width: 40, textAlign: "center", color: gross < par ? C.accent : (gross > par ? C.red : C.text) }}>{gross}</span>
+                        <span style={{ fontSize: 12, width: 40, textAlign: "center", color: strk > 0 ? C.gold : C.textMuted }}>{strk > 0 ? `-${strk}` : "–"}</span>
+                        <span style={{ fontSize: 12, width: 40, textAlign: "center", fontWeight: 700, color: net < par ? C.accent : (net > par ? C.red : C.text) }}>{net}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div style={{ background: C.card, borderRadius: 12, padding: 13, marginBottom: 10 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Breakdown</div>
+                  {Object.entries(cats).map(([k, label]) => {
+                    const v = r.breakdown[k];
+                    let disp, col;
+                    if (v === "wolf") { disp = "Wolf +2"; col = C.wolfPurple; }
+                    else if (v === "other") { disp = "Field +2"; col = C.partnerBlue; }
+                    else if (v === "both") { disp = "Both +2"; col = C.gold; }
+                    else if (v === "dead") { disp = "No GIR"; col = C.textMuted; }
+                    else { disp = "Push"; col = C.textMuted; }
+                    return (
+                      <div key={k} style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", borderBottom: `1px solid ${C.border}15` }}>
+                        <span style={{ fontSize: 12, color: C.textDim }}>{label}</span>
+                        <span style={{ fontSize: 12, fontWeight: 600, color: col }}>{disp}</span>
+                      </div>
+                    );
+                  })}
+                  <div style={{ display: "flex", justifyContent: "space-between", padding: "4px 0", marginTop: 3 }}>
+                    <span style={{ fontSize: 11, color: C.textMuted }}>Net Totals</span>
+                    <span style={{ fontSize: 11, color: C.textMuted }}>W: {r.wolfTotal} | F: {r.otherTotal}</span>
+                  </div>
+                </div>
+
+                <div style={{ background: C.card, borderRadius: 12, padding: 13, marginBottom: 12 }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Settlement</div>
+                  {activePlayers.map((p, i) => {
+                    const pts = r.settlement[i] || 0;
+                    return (
+                      <div key={i} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", borderBottom: `1px solid ${C.border}12` }}>
+                        <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                          <div style={{ width: 6, height: 6, borderRadius: "50%", background: r.wolfTeam.includes(i) ? C.wolfPurple : C.partnerBlue }} />
+                          <span style={{ fontSize: 12 }}>{p}</span>
+                        </div>
+                        <div>
+                          <span style={{ fontSize: 13, fontWeight: 700, color: pts > 0 ? C.accent : (pts < 0 ? C.red : C.textMuted) }}>
+                            {pts > 0 ? "+" : ""}{pts.toFixed(1)}
+                          </span>
+                          <span style={{ fontSize: 10, color: C.textMuted, marginLeft: 4 }}>
+                            ({(pts * effectiveUnit) >= 0 ? "+" : ""}${(pts * effectiveUnit).toFixed(0)})
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div style={{ display: "flex", gap: 5 }}>
+                  <button onClick={() => setStep("scores")} style={{ flex: 1, padding: "12px 0", borderRadius: 10, border: `1px solid ${C.border}`, background: "transparent", color: C.textDim, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>← Edit</button>
+                  <button onClick={saveHole} style={{
+                    flex: 2, padding: "12px 0", borderRadius: 10, border: "none", fontSize: 14, fontWeight: 700, cursor: "pointer",
+                    background: `linear-gradient(135deg,${C.accent},#22d3ee)`, color: C.bg,
+                  }}>
+                    {editingHole ? "Save Edit ✓" : (currentHole < TOTAL_HOLES ? `Save → Hole ${currentHole + 1}` : "Finish Round ✓")}
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* Bottom bar */}
+          <div style={{ position: "fixed", bottom: 0, left: 0, right: 0, background: C.bg, borderTop: `1px solid ${C.border}`, padding: "7px 16px", display: "flex", justifyContent: "center", gap: 8 }}>
+            <button onClick={() => setPressed(!pressed)}
+              style={{ padding: "6px 14px", borderRadius: 8, ...btn(pressed, C.red, "rgba(248,113,113,0.12)"), fontSize: 11, fontWeight: 700 }}>
+              {pressed ? `⚡ $${baseUnit * 2}/pt` : `Press → $${baseUnit * 2}/pt`}
+            </button>
+            {Object.keys(holes).length > 0 && (
+              <button onClick={() => setScreen("summary")}
+                style={{ padding: "6px 14px", borderRadius: 8, border: `1px solid ${C.border}`, background: "transparent", color: C.textDim, fontSize: 11, fontWeight: 600, cursor: "pointer" }}>
+                💰 Settle Up
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══ SUMMARY ═══
+  if (screen === "summary") {
+    const standings = cumulative();
+    const sorted = activePlayers.map((p, i) => ({ name: p, idx: i, pts: standings[i] })).sort((a, b) => b.pts - a.pts);
+    const played = Object.keys(holes).length;
+
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "'Outfit','DM Sans',sans-serif" }}>
+        <div style={{ maxWidth: 480, margin: "0 auto", padding: "18px 16px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 18 }}>
+            <div>
+              <div style={{ fontSize: 24, fontWeight: 800 }}>Standings</div>
+              <div style={{ fontSize: 11, color: C.textMuted }}>{played} holes • {course.name} • ${effectiveUnit}/pt</div>
+            </div>
+            <button onClick={() => { setEditingHole(null); setScreen("play"); }}
+              style={{ background: "none", border: `1px solid ${C.border}`, borderRadius: 6, padding: "4px 9px", color: C.textDim, fontSize: 11, cursor: "pointer" }}>← Back</button>
+          </div>
+
+          {sorted.map((p, rank) => (
+            <div key={p.idx} style={{
+              display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px",
+              background: rank === 0 ? "rgba(74,222,128,0.05)" : C.card, borderRadius: 12, marginBottom: 5,
+              border: `1px solid ${rank === 0 ? C.accent + "20" : C.border}`,
+            }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+                <div style={{
+                  width: 28, height: 28, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+                  background: rank === 0 ? C.accentDim : C.cardAlt, color: rank === 0 ? C.accent : C.textMuted, fontSize: 12, fontWeight: 700,
+                }}>{rank + 1}</div>
+                <div>
+                  <div style={{ fontSize: 13, fontWeight: 600 }}>{p.name}</div>
+                  <div style={{ fontSize: 10, color: C.textMuted }}>{p.pts >= 0 ? "+" : ""}{p.pts.toFixed(1)} pts • HCP {handicaps[p.idx] || 0}</div>
+                </div>
+              </div>
+              <div style={{ fontSize: 17, fontWeight: 800, color: (p.pts * effectiveUnit) > 0 ? C.accent : ((p.pts * effectiveUnit) < 0 ? C.red : C.textMuted) }}>
+                {(p.pts * effectiveUnit) >= 0 ? "+" : ""}${(p.pts * effectiveUnit).toFixed(0)}
+              </div>
+            </div>
+          ))}
+
+          <div style={{ marginTop: 18 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 8 }}>Hole Recap</div>
+            {Object.entries(holes).sort((a, b) => Number(a[0]) - Number(b[0])).map(([h, data]) => {
+              const r = data.result;
+              if (!r) return null;
+              return (
+                <div key={h} onClick={() => { setEditingHole(Number(h)); setScreen("play"); }}
+                  style={{
+                    display: "flex", justifyContent: "space-between", alignItems: "center", padding: "7px 10px",
+                    background: C.card, borderRadius: 8, marginBottom: 3, cursor: "pointer", border: `1px solid ${C.border}`,
+                  }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: C.textMuted, width: 16 }}>#{h}</span>
+                    <span style={{ fontSize: 11, color: C.wolfPurple }}>{activePlayers[data.wolfIdx]}</span>
+                    <span style={{ fontSize: 9, color: C.textMuted }}>{data.isLoneWolf ? "🐺" : `+ ${activePlayers[data.partnerIdx]}`}</span>
+                  </div>
+                  <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                    {r.blitz && <span style={{ fontSize: 9, color: C.gold, fontWeight: 700 }}>BLITZ</span>}
+                    {r.multiplier > 1 && <span style={{ fontSize: 9, color: C.orange }}>{r.multiplier}×</span>}
+                    <span style={{ fontSize: 11, fontWeight: 600 }}>{r.wolfPts}–{r.otherPts}</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Action buttons */}
+          <div style={{ display: "flex", gap: 6, marginTop: 18 }}>
+            <button onClick={() => setScreen("scorecard")}
+              style={{ flex: 1, padding: "12px 0", borderRadius: 10, border: `1px solid ${C.accent}40`, background: C.accentDim, color: C.accent, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              📋 Full Scorecard
+            </button>
+            <button onClick={startNewRound}
+              style={{ flex: 1, padding: "12px 0", borderRadius: 10, border: `1px solid ${C.red}40`, background: "rgba(248,113,113,0.08)", color: C.red, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              🔄 New Round
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // ═══ FULL SCORECARD ═══
+  if (screen === "scorecard") {
+    const standings = cumulative();
+    const sorted = activePlayers.map((p, i) => ({ name: p, idx: i, pts: standings[i] })).sort((a, b) => b.pts - a.pts);
+    const played = Object.keys(holes).length;
+    const holeNums = Array.from({ length: 18 }, (_, i) => i + 1);
+    const frontNine = holeNums.slice(0, 9);
+    const backNine = holeNums.slice(9, 18);
+
+    const getGross = (pi, h) => holes[h]?.scores?.[pi] || "";
+    const getNet = (pi, h) => {
+      const g = holes[h]?.scores?.[pi];
+      if (!g) return "";
+      const strk = playerStrokes[pi] ? (playerStrokes[pi][h - 1] || 0) : 0;
+      return g - strk;
+    };
+    const sumGross = (pi, range) => range.reduce((s, h) => s + (holes[h]?.scores?.[pi] || 0), 0);
+    const sumNet = (pi, range) => range.reduce((s, h) => { const g = holes[h]?.scores?.[pi]; if(!g) return s; const st = playerStrokes[pi]?(playerStrokes[pi][h-1]||0):0; return s + g - st; }, 0);
+
+    const cellS = { fontSize: 10, padding: "3px 2px", textAlign: "center", minWidth: 22, borderRight: `1px solid ${C.border}30` };
+    const hdrS = { ...cellS, color: C.textMuted, fontWeight: 700, fontSize: 9 };
+    const parRow = holeNums.map(h => course.holes[h-1]?.par || 4);
+
+    return (
+      <div style={{ background: C.bg, minHeight: "100vh", color: C.text, fontFamily: "'Outfit','DM Sans',sans-serif" }}>
+        <div style={{ maxWidth: 600, margin: "0 auto", padding: "18px 8px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <BRCCLogo size={36} />
+                <div>
+                  <div style={{ fontSize: 18, fontWeight: 800, fontFamily: "'Palatino','Georgia',serif" }}>Round Scorecard</div>
+                  <div style={{ fontSize: 10, color: C.textMuted }}>{course.name} • Green Tees • {played} holes</div>
+                </div>
+              </div>
+            </div>
+            <button onClick={() => setScreen("summary")}
+              style={{ background: "none", border: `1px solid ${C.border}`, borderRadius: 6, padding: "4px 9px", color: C.textDim, fontSize: 11, cursor: "pointer" }}>← Back</button>
+          </div>
+
+          {/* Scorecard tables — front & back */}
+          {[{ label: "Front 9", holes: frontNine }, { label: "Back 9", holes: backNine }].map(({ label, holes: nineHoles }) => (
+            <div key={label} style={{ marginBottom: 16, overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
+              <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 4 }}>{label}</div>
+              <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 10 }}>
+                <thead>
+                  <tr style={{ borderBottom: `1px solid ${C.border}` }}>
+                    <th style={{ ...hdrS, textAlign: "left", minWidth: 55 }}>Hole</th>
+                    {nineHoles.map(h => <th key={h} style={hdrS}>{h}</th>)}
+                    <th style={{ ...hdrS, color: C.accent }}>Tot</th>
+                  </tr>
+                  <tr style={{ borderBottom: `1px solid ${C.border}` }}>
+                    <td style={{ ...cellS, textAlign: "left", color: C.textMuted, fontWeight: 600 }}>Par</td>
+                    {nineHoles.map(h => <td key={h} style={{ ...cellS, color: C.textMuted }}>{parRow[h-1]}</td>)}
+                    <td style={{ ...cellS, color: C.textMuted, fontWeight: 700 }}>{nineHoles.reduce((s,h) => s + parRow[h-1], 0)}</td>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activePlayers.map((p, pi) => {
+                    const diff = (handicaps[pi] || 0) - lowHcp;
+                    return [
+                      <tr key={`g${pi}`} style={{ borderBottom: `1px solid ${C.border}15` }}>
+                        <td style={{ ...cellS, textAlign: "left", fontWeight: 600, color: C.text, fontSize: 10 }}>{p} <span style={{ color: C.textMuted, fontSize: 8 }}>(G)</span></td>
+                        {nineHoles.map(h => {
+                          const g = getGross(pi, h);
+                          const p2 = parRow[h-1];
+                          return <td key={h} style={{ ...cellS, color: g && g < p2 ? C.accent : (g && g > p2 ? C.red : C.text), fontWeight: g && g < p2 ? 700 : 400 }}>{g || "–"}</td>;
+                        })}
+                        <td style={{ ...cellS, fontWeight: 700 }}>{sumGross(pi, nineHoles) || "–"}</td>
+                      </tr>,
+                      diff > 0 && (
+                        <tr key={`n${pi}`} style={{ borderBottom: `1px solid ${C.border}30` }}>
+                          <td style={{ ...cellS, textAlign: "left", color: C.gold, fontSize: 9 }}>&nbsp;&nbsp;net</td>
+                          {nineHoles.map(h => {
+                            const n = getNet(pi, h);
+                            const p2 = parRow[h-1];
+                            return <td key={h} style={{ ...cellS, color: n && n < p2 ? C.accent : (n && n > p2 ? C.red : C.gold), fontSize: 9 }}>{n || "–"}</td>;
+                          })}
+                          <td style={{ ...cellS, fontWeight: 700, color: C.gold, fontSize: 9 }}>{sumNet(pi, nineHoles) || "–"}</td>
+                        </tr>
+                      )
+                    ];
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ))}
+
+          {/* 18-hole totals */}
+          <div style={{ background: C.card, borderRadius: 12, padding: 14, marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 10 }}>18-Hole Totals</div>
+            <div style={{ display: "flex", justifyContent: "space-between", padding: "0 0 4px", borderBottom: `1px solid ${C.border}20` }}>
+              <span style={{ fontSize: 10, color: C.textMuted, flex: 1 }}>Player</span>
+              <span style={{ fontSize: 10, color: C.textMuted, width: 36, textAlign: "center" }}>HCP</span>
+              <span style={{ fontSize: 10, color: C.textMuted, width: 42, textAlign: "center" }}>Gross</span>
+              <span style={{ fontSize: 10, color: C.textMuted, width: 42, textAlign: "center" }}>Net</span>
+            </div>
+            {activePlayers.map((p, pi) => (
+              <div key={pi} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "5px 0", borderBottom: `1px solid ${C.border}15` }}>
+                <span style={{ fontSize: 12, flex: 1 }}>{p}</span>
+                <span style={{ fontSize: 12, width: 36, textAlign: "center", color: C.gold }}>{handicaps[pi] || 0}</span>
+                <span style={{ fontSize: 12, width: 42, textAlign: "center", fontWeight: 600 }}>{sumGross(pi, holeNums) || "–"}</span>
+                <span style={{ fontSize: 12, width: 42, textAlign: "center", fontWeight: 700, color: C.gold }}>{sumNet(pi, holeNums) || "–"}</span>
+              </div>
+            ))}
+          </div>
+
+          {/* Final settlement */}
+          <div style={{ background: `linear-gradient(135deg, rgba(74,222,128,0.06), rgba(251,191,36,0.06))`, borderRadius: 12, padding: 16, marginBottom: 16, border: `1px solid ${C.accent}20` }}>
+            <div style={{ fontSize: 13, fontWeight: 800, marginBottom: 12, textAlign: "center", fontFamily: "'Palatino','Georgia',serif" }}>Final Settlement</div>
+            <div style={{ fontSize: 11, color: C.textMuted, textAlign: "center", marginBottom: 12 }}>${effectiveUnit} per point</div>
+            {sorted.map((p, rank) => {
+              const amt = p.pts * effectiveUnit;
+              return (
+                <div key={p.idx} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 12px", marginBottom: 4, background: C.card, borderRadius: 8, border: `1px solid ${rank === 0 ? C.accent + "30" : C.border}` }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <div style={{
+                      width: 24, height: 24, borderRadius: "50%", display: "flex", alignItems: "center", justifyContent: "center",
+                      background: rank === 0 ? C.accentDim : C.cardAlt, color: rank === 0 ? C.accent : C.textMuted, fontSize: 11, fontWeight: 700,
+                    }}>{rank + 1}</div>
+                    <span style={{ fontSize: 13, fontWeight: 600 }}>{p.name}</span>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 18, fontWeight: 800, color: amt > 0 ? C.accent : (amt < 0 ? C.red : C.textMuted) }}>
+                      {amt >= 0 ? "+" : ""}${amt.toFixed(0)}
+                    </div>
+                    <div style={{ fontSize: 9, color: C.textMuted }}>{p.pts >= 0 ? "+" : ""}{p.pts.toFixed(1)} pts</div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Who owes whom */}
+          <div style={{ background: C.card, borderRadius: 12, padding: 14, marginBottom: 16 }}>
+            <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: 2, color: C.textDim, textTransform: "uppercase", marginBottom: 10 }}>Who Owes Whom</div>
+            {(() => {
+              const balances = sorted.map(p => ({ ...p, balance: p.pts * effectiveUnit }));
+              const debts = [];
+              const pos = balances.filter(b => b.balance > 0).map(b => ({ ...b }));
+              const neg = balances.filter(b => b.balance < 0).map(b => ({ ...b, balance: Math.abs(b.balance) }));
+              let pi = 0, ni = 0;
+              while (pi < pos.length && ni < neg.length) {
+                const amt = Math.min(pos[pi].balance, neg[ni].balance);
+                if (amt > 0.01) debts.push({ from: neg[ni].name, to: pos[pi].name, amt });
+                pos[pi].balance -= amt;
+                neg[ni].balance -= amt;
+                if (pos[pi].balance < 0.01) pi++;
+                if (neg[ni].balance < 0.01) ni++;
+              }
+              if (debts.length === 0) return <div style={{ fontSize: 12, color: C.textMuted, textAlign: "center" }}>All square!</div>;
+              return debts.map((d, i) => (
+                <div key={i} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "6px 0", borderBottom: `1px solid ${C.border}15` }}>
+                  <div style={{ fontSize: 12 }}>
+                    <span style={{ color: C.red }}>{d.from}</span>
+                    <span style={{ color: C.textMuted }}> → </span>
+                    <span style={{ color: C.accent }}>{d.to}</span>
+                  </div>
+                  <span style={{ fontSize: 14, fontWeight: 700, color: C.text }}>${d.amt.toFixed(0)}</span>
+                </div>
+              ));
+            })()}
+          </div>
+
+          <div style={{ display: "flex", gap: 6 }}>
+            <button onClick={() => setScreen("summary")}
+              style={{ flex: 1, padding: "12px 0", borderRadius: 10, border: `1px solid ${C.border}`, background: "transparent", color: C.textDim, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>← Standings</button>
+            <button onClick={startNewRound}
+              style={{ flex: 1, padding: "12px 0", borderRadius: 10, border: `1px solid ${C.red}40`, background: "rgba(248,113,113,0.08)", color: C.red, fontSize: 13, fontWeight: 700, cursor: "pointer" }}>
+              🔄 New Round
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
